@@ -81,6 +81,8 @@ function render(){
     const s=document.createElement('div');s.className='sub';
     s.textContent=(v.n?v.n+'\n':'')+new Date(v.t).toLocaleDateString();
     d.append(b,m,s);d.onclick=()=>open(v);
+    b.textContent+=' 🔊';
+b.onclick=e=>{e.stopPropagation();const u=new SpeechSynthesisUtterance(v.w);u.lang='en-US';u.voice=speechSynthesis.getVoices().find(i=>i.name==='Samantha')||null;speechSynthesis.cancel();speechSynthesis.speak(u)};
     return d;
   }));
   if(!found.length)$('list').textContent=q?'还没记过这个词，点 ＋ 添加':'点 ＋ 记下第一个单词';
