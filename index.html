@@ -80,7 +80,7 @@ function render(){
     const m=document.createElement('div');m.textContent=v.m;
     const s=document.createElement('div');s.className='sub';
     s.textContent=(v.n?v.n+'\n':'')+new Date(v.t).toLocaleDateString();
-    d.append(b,m,s);d.onclick=()=>open(v);
+    s.hidden=true;const ed=document.createElement('button');ed.textContent='编辑';ed.style.padding='8px 0 0';ed.hidden=true;ed.onclick=e=>{e.stopPropagation();open(v)};d.append(b,m,s,ed);d.onclick=()=>{s.hidden=ed.hidden=!s.hidden};
     b.textContent+=' ૮ ˙Ⱉ˙ ა';
 b.onclick=e=>{e.stopPropagation();new Audio('https://dict.youdao.com/dictvoice?type=2&audio='+encodeURIComponent(v.w)).play().catch(()=>alert('播放失败，检查一下网络'))};
     return d;
