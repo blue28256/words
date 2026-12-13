@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="单词本">
+<link rel="apple-touch-icon" href="EF82E5FB62D65257750E9566613CC062.jpeg"><link id="icon">
+<title>单词本</title>
+<style>
+:root{--bg:#f2f2f7;--card:#fff;--fg:#111;--sub:#777;--ac:#4f6df5}
+@media(prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--fg:#eee;--sub:#999}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,sans-serif;
+padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 90px)}
+h1{margin:0 0 4px}
+small,.sub{color:var(--sub)}
+input,textarea,button{font:inherit;font-size:16px;border:0;border-radius:12px;padding:12px}
+input,textarea{width:100%;background:var(--card);color:var(--fg);margin-bottom:10px}
+dialog input,dialog textarea{background:var(--bg)}
+button{background:var(--card);color:var(--ac)}
+.primary{background:var(--ac);color:#fff}
+.bar{display:flex;gap:8px;margin:8px 0}
+.item{background:var(--card);border-radius:14px;padding:12px 14px;margin-bottom:8px;white-space:pre-wrap;overflow-wrap:anywhere}
+.item b{font-size:19px}
+#add{position:fixed;right:20px;bottom:calc(env(safe-area-inset-bottom) + 20px);
+width:60px;height:60px;border-radius:30px;font-size:30px;padding:0}
+dialog{border:0;border-radius:18px;width:92%;background:var(--card);color:var(--fg)}
+</style>
+</head>
+<body>
+<h1>单词本</h1>
+<small id="count"></small>
+<input id="q" type="search" placeholder="搜索英文或中文" autocapitalize="off">
+<div class="bar">
+  <button id="exp">导出备份</button>
+  <button id="imp">导入</button>
+  <input id="file" type="file" accept=".json,application/json" hidden>
+</div>
+<div id="list"></div>
+<button id="add" class="primary">＋</button>
+
+<dialog id="dlg">
+  <input id="w" placeholder="英文单词" autocapitalize="off" autocorrect="off">
+  <input id="m" placeholder="中文意思">
+  <textarea id="n" rows="3" placeholder="例句 / 笔记（可不填）"></textarea>
+  <div class="bar">
+    <button id="save" class="primary">保存</button>
+    <button id="cancel">取消</button>
+    <button id="del" style="color:#e5484d;margin-left:auto">删除</button>
+  </div>
+</dialog>
+
+<script>
+const $=id=>document.getElementById(id), KEY='wordbook';
+let words=[], editing=null;
+try{words=JSON.parse(localStorage.getItem(KEY))||[]}
+catch(e){localStorage.setItem(KEY+'_broken',localStorage.getItem(KEY))}
+
+// 桌面图标
+const c=document.createElement('canvas');c.width=c.height=180;
+const x=c.getContext('2d');
+x.fillStyle='#4f6df5';x.fillRect(0,0,180,180);
+x.fillStyle='#fff';x.font='bold 90px sans-serif';
+x.textAlign='center';x.textBaseline='middle';x.fillText('Aa',90,94);
+$('icon').href=c.toDataURL('image/png');
+
+function store(){
+  try{localStorage.setItem(KEY,JSON.stringify(words))}
+  catch(e){alert('保存失败，请先导出备份')}
+}
+function render(){
+  const q=$('q').value.trim().toLowerCase();
+  const found=words.filter(v=>(v.w+' '+v.m+' '+v.n).toLowerCase().includes(q))
+    .sort((a,b)=>b.t-a.t);
+  $('count').textContent=q?`找到 ${found.length} 个`:`已学会 ${words.length} 个单词`;
+  $('list').replaceChildren(...found.map(v=>{
+    const d=document.createElement('div');d.className='item';
+    const b=document.createElement('b');b.textContent=v.w;
+    const m=document.createElement('div');m.textContent=v.m;
+    const s=document.createElement('div');s.className='sub';
+    s.textContent=(v.n?v.n+'\n':'')+new Date(v.t).toLocaleDateString();
+    d.append(b,m,s);d.onclick=()=>open(v);
+    return d;
+  }));
+  if(!found.length)$('list').textContent=q?'还没记过这个词，点 ＋ 添加':'点 ＋ 记下第一个单词';
+}
+function open(v){
+  editing=v;
+  $('w').value=v?v.w:$('q').value.match(/^[a-z '-]+$/i)?$('q').value.trim():'';
+  $('m').value=v?v.m:'';$('n').value=v?v.n:'';
+  $('del').hidden=!v;
+  $('dlg').showModal();
+}
+$('add').onclick=()=>open(null);
+$('cancel').onclick=()=>$('dlg').close();
+$('q').oninput=render;
+$('save').onclick=()=>{
+  const w=$('w').value.trim(), m=$('m').value.trim(), n=$('n').value.trim();
+  if(!w)return alert('请填写单词');
+  const dup=words.find(v=>v!==editing&&v.w.toLowerCase()===w.toLowerCase());
+  if(dup){
+    if(confirm('这个词记过了，去编辑原来那条？')){$('dlg').close();open(dup)}
+    return;
+  }
+  if(editing)Object.assign(editing,{w,m,n});
+  else words.push({w,m,n,t:Date.now()});
+  store();$('dlg').close();render();
+};
+$('del').onclick=()=>{
+  if(!confirm('确定删除？'))return;
+  words=words.filter(v=>v!==editing);
+  store();$('dlg').close();render();
+};
+$('exp').onclick=async()=>{
+  const name='单词本-'+new Date().toISOString().slice(0,10)+'.json';
+  const f=new File([JSON.stringify(words,null,2)],name,{type:'application/json'});
+  if(navigator.canShare?.({files:[f]}))
+    return navigator.share({files:[f]}).catch(()=>{});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(f);a.download=name;a.click();
+};
+$('imp').onclick=()=>$('file').click();
+$('file').onchange=async e=>{
+  try{
+    const data=JSON.parse(await e.target.files[0].text());
+    let k=0;
+    for(const v of data){
+      if(typeof v.w!=='string')continue;
+      if(words.some(o=>o.w.toLowerCase()===v.w.toLowerCase()))continue;
+      words.push({w:v.w,m:String(v.m||''),n:String(v.n||''),t:Number(v.t)||Date.now()});k++;
+    }
+    store();render();alert(`导入了 ${k} 个新单词`);
+  }catch(err){alert('文件格式不对')}
+  e.target.value='';
+};
+render();
+</script>
+</body>
+</html>
