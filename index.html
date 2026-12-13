@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="单词本">
-<link rel="apple-touch-icon" href="EF82E5FB62D65257750E9566613CC062.jpeg"><link id="icon">
+<link rel="apple-touch-icon" href="IMG_4610.jpeg">
 <title>单词本</title>
 <style>
 :root{--bg:#f2f2f7;--card:#fff;--fg:#111;--sub:#777;--ac:#4f6df5}
@@ -14,15 +14,19 @@
 body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,sans-serif;
 padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 90px)}
 h1{margin:0 0 4px}
-small,.sub{color:var(--sub)}
+small{color:var(--sub)}
 input,textarea,button{font:inherit;font-size:16px;border:0;border-radius:12px;padding:12px}
 input,textarea{width:100%;background:var(--card);color:var(--fg);margin-bottom:10px}
 dialog input,dialog textarea{background:var(--bg)}
 button{background:var(--card);color:var(--ac)}
 .primary{background:var(--ac);color:#fff}
 .bar{display:flex;gap:8px;margin:8px 0}
-.item{background:var(--card);border-radius:14px;padding:12px 14px;margin-bottom:8px;white-space:pre-wrap;overflow-wrap:anywhere}
-.item b{font-size:19px}
+.item{background:var(--card);border-radius:14px;padding:14px;margin-bottom:8px;white-space:pre-wrap;overflow-wrap:anywhere}
+.head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.head b{font-size:19px}
+.say{padding:0 0 0 16px;white-space:nowrap}
+.more div{margin-top:10px}
+.more button{padding:10px 0 0}
 #add{position:fixed;right:20px;bottom:calc(env(safe-area-inset-bottom) + 20px);
 width:60px;height:60px;border-radius:30px;font-size:30px;padding:0}
 dialog{border:0;border-radius:18px;width:92%;background:var(--card);color:var(--fg)}
@@ -41,9 +45,10 @@ dialog{border:0;border-radius:18px;width:92%;background:var(--card);color:var(--
 <button id="add" class="primary">＋</button>
 
 <dialog id="dlg">
-  <input id="w" placeholder="英文单词" autocapitalize="off" autocorrect="off">
-  <input id="m" placeholder="中文意思">
-  <textarea id="n" rows="3" placeholder="例句 / 笔记（可不填）"></textarea>
+  <input id="w" placeholder="单词" autocapitalize="off" autocorrect="off">
+  <textarea id="e" rows="2" placeholder="英文释义"></textarea>
+  <textarea id="n" rows="3" placeholder="英文例句"></textarea>
+  <input id="m" placeholder="中文释义">
   <div class="bar">
     <button id="save" class="primary">保存</button>
     <button id="cancel">取消</button>
@@ -55,58 +60,65 @@ dialog{border:0;border-radius:18px;width:92%;background:var(--card);color:var(--
 const $=id=>document.getElementById(id), KEY='wordbook';
 let words=[], editing=null;
 try{words=JSON.parse(localStorage.getItem(KEY))||[]}
-catch(e){localStorage.setItem(KEY+'_broken',localStorage.getItem(KEY))}
+catch(err){localStorage.setItem(KEY+'_broken',localStorage.getItem(KEY))}
 
-// 桌面图标
-const c=document.createElement('canvas');c.width=c.height=180;
-const x=c.getContext('2d');
-x.fillStyle='#4f6df5';x.fillRect(0,0,180,180);
-x.fillStyle='#fff';x.font='bold 90px sans-serif';
-x.textAlign='center';x.textBaseline='middle';x.fillText('Aa',90,94);
-$('icon').href=c.toDataURL('image/png');
-
+function el(tag,text,cls){
+  const x=document.createElement(tag);
+  x.textContent=text||'';if(cls)x.className=cls;
+  return x;
+}
 function store(){
   try{localStorage.setItem(KEY,JSON.stringify(words))}
-  catch(e){alert('保存失败，请先导出备份')}
+  catch(err){alert('保存失败，请先导出备份')}
+}
+function say(w){
+  new Audio('https://dict.youdao.com/dictvoice?type=2&audio='+encodeURIComponent(w))
+    .play().catch(()=>alert('播放失败，检查一下网络'));
+}
+function card(v){
+  const d=el('div','','item'), head=el('div','','head'), more=el('div','','more');
+  const ic=el('button','૮ ˙Ⱉ˙ ა','say');
+  ic.onclick=ev=>{ev.stopPropagation();say(v.w)};
+  head.append(el('b',v.w),ic);
+  for(const t of [v.e,v.n,v.m]) if(t) more.append(el('div',t));
+  const ed=el('button','编辑');
+  ed.onclick=ev=>{ev.stopPropagation();edit(v)};
+  more.append(ed);
+  more.hidden=true;
+  d.append(head,more);
+  d.onclick=()=>{more.hidden=!more.hidden};
+  return d;
 }
 function render(){
   const q=$('q').value.trim().toLowerCase();
-  const found=words.filter(v=>(v.w+' '+v.m+' '+v.n).toLowerCase().includes(q))
+  const found=words.filter(v=>[v.w,v.e,v.n,v.m].join(' ').toLowerCase().includes(q))
     .sort((a,b)=>b.t-a.t);
   $('count').textContent=q?`找到 ${found.length} 个`:`已学会 ${words.length} 个单词`;
-  $('list').replaceChildren(...found.map(v=>{
-    const d=document.createElement('div');d.className='item';
-    const b=document.createElement('b');b.textContent=v.w;
-    const m=document.createElement('div');m.textContent=v.m;
-    const s=document.createElement('div');s.className='sub';
-    s.textContent=(v.n?v.n+'\n':'')+new Date(v.t).toLocaleDateString();
-    s.hidden=true;const ed=document.createElement('button');ed.textContent='编辑';ed.style.padding='8px 0 0';ed.hidden=true;ed.onclick=e=>{e.stopPropagation();open(v)};d.append(b,m,s,ed);d.onclick=()=>{s.hidden=ed.hidden=!s.hidden};
-    const ic=document.createElement('span');ic.textContent=' ฅ˙Ⱉ˙ฅ ';ic.style.float='right';b.append(ic);
-b.onclick=e=>{e.stopPropagation();new Audio('https://dict.youdao.com/dictvoice?type=2&audio='+encodeURIComponent(v.w)).play().catch(()=>alert('播放失败，检查一下网络'))};
-    return d;
-  }));
+  $('list').replaceChildren(...found.map(card));
   if(!found.length)$('list').textContent=q?'还没记过这个词，点 ＋ 添加':'点 ＋ 记下第一个单词';
 }
-function open(v){
+function edit(v){
   editing=v;
-  $('w').value=v?v.w:$('q').value.match(/^[a-z '-]+$/i)?$('q').value.trim():'';
-  $('m').value=v?v.m:'';$('n').value=v?v.n:'';
+  for(const k of ['w','e','n','m']) $(k).value=v?v[k]||'':'';
+  const q=$('q').value.trim();
+  if(!v&&/^[a-z '-]+$/i.test(q))$('w').value=q;
   $('del').hidden=!v;
   $('dlg').showModal();
 }
-$('add').onclick=()=>open(null);
+$('add').onclick=()=>edit(null);
 $('cancel').onclick=()=>$('dlg').close();
 $('q').oninput=render;
 $('save').onclick=()=>{
-  const w=$('w').value.trim(), m=$('m').value.trim(), n=$('n').value.trim();
-  if(!w)return alert('请填写单词');
-  const dup=words.find(v=>v!==editing&&v.w.toLowerCase()===w.toLowerCase());
+  const data={};
+  for(const k of ['w','e','n','m']) data[k]=$(k).value.trim();
+  if(!data.w)return alert('请填写单词');
+  const dup=words.find(v=>v!==editing&&v.w.toLowerCase()===data.w.toLowerCase());
   if(dup){
-    if(confirm('这个词记过了，去编辑原来那条？')){$('dlg').close();open(dup)}
+    if(confirm('这个词记过了，去编辑原来那条？')){$('dlg').close();edit(dup)}
     return;
   }
-  if(editing)Object.assign(editing,{w,m,n});
-  else words.push({w,m,n,t:Date.now()});
+  if(editing)Object.assign(editing,data);
+  else words.push({...data,t:Date.now()});
   store();$('dlg').close();render();
 };
 $('del').onclick=()=>{
@@ -123,18 +135,18 @@ $('exp').onclick=async()=>{
   a.href=URL.createObjectURL(f);a.download=name;a.click();
 };
 $('imp').onclick=()=>$('file').click();
-$('file').onchange=async e=>{
+$('file').onchange=async ev=>{
   try{
-    const data=JSON.parse(await e.target.files[0].text());
+    const list=JSON.parse(await ev.target.files[0].text());
     let k=0;
-    for(const v of data){
+    for(const v of list){
       if(typeof v.w!=='string')continue;
       if(words.some(o=>o.w.toLowerCase()===v.w.toLowerCase()))continue;
-      words.push({w:v.w,m:String(v.m||''),n:String(v.n||''),t:Number(v.t)||Date.now()});k++;
+      words.push({w:v.w,e:String(v.e||''),n:String(v.n||''),m:String(v.m||''),t:Number(v.t)||Date.now()});k++;
     }
     store();render();alert(`导入了 ${k} 个新单词`);
   }catch(err){alert('文件格式不对')}
-  e.target.value='';
+  ev.target.value='';
 };
 render();
 </script>
