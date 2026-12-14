@@ -78,7 +78,7 @@ function say(w){
 function card(v){
   const d=el('div','','item'), head=el('div','','head'), more=el('div','','more');
   const ic=el('button','૮ ˙Ⱉ˙ ა','say');
-  ic.onclick=ev=>{ev.stopPropagation();say(v.w)};
+  ic.onclick=ev=>{ev.stopPropagation();say(v.w.replace(/[\/\[].*$/,'').trim())};
   head.append(el('b',v.w),ic);
   for(const t of [v.e,v.n,v.m]) if(t) more.append(el('div',t));
   const ed=el('button','编辑');
