@@ -236,8 +236,10 @@ function next(){
   input.onkeydown=ev=>{if(ev.key==='Enter')check()};
 
   box.append(btn('听发音 ૮ ˙Ⱉ˙ ა',()=>say(v.w),'primary'));
-  if(v.e)box.append(el('p',blank(v.e,v.w)));
-  if(v.n)box.append(el('p',blank(v.n,v.w)));
+    const lines=s=>(s||'').split('\n').map(x=>x.replace(/^\s*\d+(?:[.．](?!\d)|[、)）])\s*/,'').trim()).filter(Boolean);
+  const es=lines(v.e), ns=lines(v.n), i=Math.floor(Math.random()*Math.max(es.length,ns.length));
+  if(es[i])box.append(el('p',blank(es[i],v.w)));
+  if(ns[i])box.append(el('p',blank(ns[i],v.w)));
   bar.append(
     btn('确定',check,'primary'),
     btn('提示',()=>{hinted=true;tip.textContent=`首字母 ${v.w[0]}，共 ${v.w.replace(/[^a-z]/gi,'').length} 个字母`}),
@@ -352,6 +354,13 @@ $('file').onchange=async ev=>{
   ev.target.value='';
 };
 render();
+  for(const id of ['e','n']){
+  $(id).oninput=$(id).onfocus=ev=>{
+    const t=ev.target;
+    t.style.height='auto';
+    t.style.height=t.scrollHeight+'px';
+  };
+}
 </script>
 </body>
 </html>
