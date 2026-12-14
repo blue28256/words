@@ -81,7 +81,7 @@ dialog{border:0;border-radius:20px;width:92%;max-height:85vh;background:#fff}
   <input id="p" class="ipa" placeholder="音标" autocapitalize="off" autocorrect="off">
   <textarea id="e" rows="2" placeholder="英文释义"></textarea>
   <textarea id="n" rows="3" placeholder="英文例句"></textarea>
-  <input id="m" placeholder="中文释义">
+  <textarea id="m" rows="2" placeholder="中文释义"></textarea>
   <input id="src" placeholder="Meet（在哪里遇见的）">
   <div class="bar">
     <button id="save" class="primary">保存</button>
@@ -354,7 +354,7 @@ $('file').onchange=async ev=>{
   ev.target.value='';
 };
 render();
-  for(const id of ['e','n']){
+  for(const id of ['e','n','m']){
   $(id).oninput=$(id).onfocus=ev=>{
     const t=ev.target;
     t.style.height='auto';
